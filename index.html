@@ -747,6 +747,32 @@
       text-decoration: line-through;
     }
 
+    .admin-stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .admin-stat-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+    }
+    .admin-stat-box .label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .admin-stat-box .val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+    .admin-stat-box.gold .val {
+      color: var(--accent-gold);
+    }
+
     .danger-zone {
       margin-top: 22px;
       padding: 16px;
@@ -842,8 +868,8 @@
 
         <div class="progress-wrap">
           <div class="progress-meta">
-            <span>剩餘獎品數量</span>
-            <span id="t1-progress-text">150 / 150</span>
+            <span id="t1-drawn-label">已抽 0 人</span>
+            <span id="t1-progress-text">剩餘 150 / 150</span>
           </div>
           <div class="progress-bar">
             <div class="progress-fill" id="t1-progress-bar" style="width: 100%"></div>
@@ -922,7 +948,7 @@
     <section class="recent-bar">
       <div class="recent-header">
         <span>📢 最新開獎紀錄（顯示最近 15 筆）</span>
-        <span id="total-draws-count">累計抽獎：0 次</span>
+        <span id="total-draws-count">條件一已抽：0 人 ｜ 條件二已抽：0 人</span>
       </div>
       <div class="recent-list" id="recent-list">
         <div style="color: var(--text-muted); font-size: 0.88rem;">尚無抽獎紀錄，等待第一位同學抽獎！</div>
@@ -966,6 +992,20 @@
       <div class="admin-body">
         <!-- 分頁 1：紀錄 -->
         <div class="tab-panel active" id="tab-logs">
+          <div class="admin-stats-bar" id="admin-stats-bar">
+            <div class="admin-stat-box">
+              <div class="label">⭐ 條件一（過 7 關）抽獎人數</div>
+              <div class="val" id="admin-t1-drawn">0 人</div>
+            </div>
+            <div class="admin-stat-box gold">
+              <div class="label">👑 條件二（過 15 關）抽獎人數</div>
+              <div class="val" id="admin-t2-drawn">0 人</div>
+            </div>
+            <div class="admin-stat-box gold">
+              <div class="label">⌚ 智慧手環已抽出</div>
+              <div class="val" id="admin-watch-drawn">0 / 3 份</div>
+            </div>
+          </div>
           <div class="btn-row" style="margin-top: 0;">
             <button class="btn btn-warning" onclick="undoLastDraw()">↩️ 撤銷最新一筆（放回獎池）</button>
             <button class="btn btn-primary" onclick="exportCSV()">📥 匯出 CSV 紀錄</button>
@@ -1541,10 +1581,12 @@
       // 條件一統計
       const t1Left = getTier1RemainingCount();
       const t1Total = getTier1TotalCount();
+      const t1Drawn = state.logs.filter(l => l.tier1).length;
       const t1Pct = t1Total > 0 ? (t1Left / t1Total) * 100 : 0;
 
       document.getElementById('hdr-t1-left').textContent = `${t1Left} / ${t1Total}`;
-      document.getElementById('t1-progress-text').textContent = `${t1Left} / ${t1Total}`;
+      document.getElementById('t1-drawn-label').textContent = `條件一已抽 ${t1Drawn} 人`;
+      document.getElementById('t1-progress-text').textContent = `剩餘 ${t1Left} / ${t1Total}`;
       document.getElementById('t1-progress-bar').style.width = `${t1Pct}%`;
 
       document.getElementById('t1-tags').innerHTML = `
@@ -1559,6 +1601,7 @@
       // 條件二統計
       const t2Left = getTier2RemainingTickets();
       const t2Total = getTier2TotalTickets();
+      const t2Drawn = state.logs.filter(l => l.tier2).length;
       const t2Pct = t2Total > 0 ? (t2Left / t2Total) * 100 : 0;
 
       const hdrT2Pill = document.getElementById('hdr-t2-pill');
@@ -1571,9 +1614,9 @@
       `;
 
       document.getElementById('t2-progress-label').textContent = cfg.showWatchLeft
-        ? `剩餘籤數（含 ${state.tier2WatchLeft} 份手環）`
-        : '剩餘籤數';
-      document.getElementById('t2-progress-text').textContent = `${t2Left} / ${t2Total}`;
+        ? `條件二已抽 ${t2Drawn} 人（手環剩 ${state.tier2WatchLeft} 份）`
+        : `條件二已抽 ${t2Drawn} 人`;
+      document.getElementById('t2-progress-text').textContent = `剩餘 ${t2Left} / ${t2Total}`;
       document.getElementById('t2-progress-bar').style.width = `${t2Pct}%`;
 
       const btnT2 = document.getElementById('btn-draw-t2');
@@ -1604,8 +1647,8 @@
         comboBar.style.width = '0%';
       }
 
-      // 最近紀錄列
-      document.getElementById('total-draws-count').textContent = `累計抽獎：${state.logs.length} 人次`;
+      // 最近紀錄列（分開計算條件一與條件二抽獎人數）
+      document.getElementById('total-draws-count').textContent = `條件一已抽：${t1Drawn} 人 ｜ 條件二已抽：${t2Drawn} 人`;
       const recentList = document.getElementById('recent-list');
       if (state.logs.length === 0) {
         recentList.innerHTML = '<div style="color: var(--text-muted); font-size: 0.88rem;">尚無抽獎紀錄，等待第一位同學抽獎！</div>';
@@ -1721,6 +1764,17 @@
     }
 
     function renderAdminLogs() {
+      const t1Drawn = state.logs.filter(l => l.tier1).length;
+      const t2Drawn = state.logs.filter(l => l.tier2).length;
+      const watchDrawn = state.config.watchCount - state.tier2WatchLeft;
+
+      const elT1 = document.getElementById('admin-t1-drawn');
+      const elT2 = document.getElementById('admin-t2-drawn');
+      const elWatch = document.getElementById('admin-watch-drawn');
+      if (elT1) elT1.textContent = `${t1Drawn} 人`;
+      if (elT2) elT2.textContent = `${t2Drawn} 人`;
+      if (elWatch) elWatch.textContent = `${watchDrawn} / ${state.config.watchCount} 份`;
+
       const tbody = document.getElementById('admin-log-tbody');
       if (state.logs.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">目前沒有抽獎紀錄</td></tr>';
