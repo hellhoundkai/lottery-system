@@ -1209,6 +1209,7 @@
     let autoSaveFileHandle = null;
 
     // ================= 雲端多台同步設定 (Google Apps Script) =================
+    const DEFAULT_CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbznFjmevyRuCaG51bUbt7tz904DAHtqoxhuhCLIl05nq1UXVULif63M_BT5lAGs3k4/exec';
     const CLOUD_CONFIG_KEY = 'mission_lottery_cloud_cfg_v1';
     let cloudConfig = loadCloudConfig();
     let cloudSyncTimer = null;
@@ -1220,13 +1221,15 @@
     }
 
     function loadCloudConfig() {
-      let cfg = { apiUrl: '', deviceName: generateDefaultDeviceName() };
+      let cfg = { apiUrl: DEFAULT_CLOUD_API_URL, deviceName: generateDefaultDeviceName() };
       try {
         const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed) {
-            cfg.apiUrl = (parsed.apiUrl || '').trim();
+            if (parsed.apiUrl && parsed.apiUrl.trim()) {
+              cfg.apiUrl = parsed.apiUrl.trim();
+            }
             cfg.deviceName = (parsed.deviceName || '').trim() || cfg.deviceName;
           }
         }
