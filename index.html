@@ -837,6 +837,7 @@
         <span>⌚ 手環剩餘</span>
         <strong id="hdr-t2-left">3 / 3</strong>
       </div>
+      <button class="icon-btn" id="btn-cloud-status" onclick="openCloudSettings()" title="設定多台裝置即時雲端同步">💻 單機模式</button>
       <button class="icon-btn" id="btn-autosave" onclick="bindAutoSaveFile()" title="選擇電腦上的檔案，每次抽獎自動即時寫入，關掉網頁也不會遺失">💾 綁定本機存檔</button>
       <button class="icon-btn active" id="btn-sound" onclick="toggleSound()">🔊 音效開</button>
       <button class="icon-btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
@@ -988,6 +989,7 @@
         <button class="tab-btn active" onclick="switchTab('logs', this)">📋 抽獎紀錄與撤銷</button>
         <button class="tab-btn" onclick="switchTab('settings', this)">🎛️ 獎品與參數設定</button>
         <button class="tab-btn" onclick="switchTab('inventory', this)">📦 剩餘庫存與重置</button>
+        <button class="tab-btn" id="tab-btn-cloud" onclick="switchTab('cloud', this)">☁️ 多台雲端同步</button>
       </div>
 
       <div class="admin-body">
@@ -1020,13 +1022,14 @@
                 <tr>
                   <th>序號</th>
                   <th>時間</th>
+                  <th>裝置</th>
                   <th>模式</th>
                   <th>條件一結果</th>
                   <th>條件二結果</th>
                 </tr>
               </thead>
               <tbody id="admin-log-tbody">
-                <tr><td colspan="5" style="text-align:center; color:var(--text-muted);">目前沒有抽獎紀錄</td></tr>
+                <tr><td colspan="6" style="text-align:center; color:var(--text-muted);">目前沒有抽獎紀錄</td></tr>
               </tbody>
             </table>
           </div>
@@ -1106,6 +1109,40 @@
             <button class="btn btn-danger" onclick="resetAllProgress()">🗑️ 一鍵清空紀錄並重置獎池</button>
           </div>
         </div>
+
+        <!-- 分頁 4：多台雲端同步 -->
+        <div class="tab-panel" id="tab-cloud">
+          <div style="padding: 14px 16px; border-radius: 14px; background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.3); margin-bottom: 16px;">
+            <h4 style="color: var(--accent-cyan); margin-bottom: 6px;">☁️ Google 試算表多台即時同步（防超發）</h4>
+            <p style="font-size: 0.86rem; color: #cbd5e1; line-height: 1.6;">
+              啟用後，所有電腦／平板將共用同一份 Google 試算表獎池，並透過伺服器端鎖定保證絕不超發，且每一筆抽獎紀錄永久保存於 Google 試算表中，關閉網頁也不會遺失。
+            </p>
+            <div id="cloud-status-detail" style="margin-top: 8px; font-size: 0.85rem; color: var(--accent-gold); font-weight: 700;">
+              目前狀態：單機模式（未連線雲端）
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Google Apps Script 網頁應用程式網址（結尾為 /exec）</label>
+            <input type="text" id="cfg-cloud-url" placeholder="https://script.google.com/macros/s/xxxxxx/exec" />
+            <small>將專案內 gas/Code.gs 貼入 Google 試算表的 Apps Script 並部署為「網頁應用程式（所有人可存取）」後貼上網址。</small>
+          </div>
+
+          <div class="form-group">
+            <label>這台裝置的名稱（會記錄在 Google 試算表中，方便辨識哪台抽的）</label>
+            <input type="text" id="cfg-device-name" placeholder="例如：平板 1、A 區電腦" />
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="connectCloud()">🔗 連線並啟用多台同步</button>
+            <button class="btn btn-secondary" onclick="syncCloudState(true)">🔄 立即手動同步一次</button>
+            <button class="btn btn-warning" onclick="copyShareUrl()">📋 複製多台共用網址</button>
+            <button class="btn btn-danger" onclick="disconnectCloud()">🔌 斷開連線（切回單機）</button>
+          </div>
+          <small style="display:block; margin-top: 10px; color: var(--text-muted); line-height: 1.5;">
+            💡 小技巧：只要在第一台電腦設定好網址，點「📋 複製多台共用網址」傳給其他平板或電腦打開，就會自動連線到同一個雲端獎池，免重複貼上設定！
+          </small>
+        </div>
       </div>
     </div>
   </div>
@@ -1170,6 +1207,184 @@
     let state = loadState();
     let isDrawing = false;
     let autoSaveFileHandle = null;
+
+    // ================= 雲端多台同步設定 (Google Apps Script) =================
+    const CLOUD_CONFIG_KEY = 'mission_lottery_cloud_cfg_v1';
+    let cloudConfig = loadCloudConfig();
+    let cloudSyncTimer = null;
+    let lastCloudSyncTime = '';
+
+    function generateDefaultDeviceName() {
+      const code = Math.random().toString(36).slice(2, 5).toUpperCase();
+      return `裝置-${code}`;
+    }
+
+    function loadCloudConfig() {
+      let cfg = { apiUrl: '', deviceName: generateDefaultDeviceName() };
+      try {
+        const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed) {
+            cfg.apiUrl = (parsed.apiUrl || '').trim();
+            cfg.deviceName = (parsed.deviceName || '').trim() || cfg.deviceName;
+          }
+        }
+      } catch (e) {}
+
+      // 支援透過網址參數 ?api=...&device=... 一鍵連線
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramApi = (params.get('api') || '').trim();
+        const paramDevice = (params.get('device') || '').trim();
+        if (paramApi && paramApi.startsWith('https://')) {
+          cfg.apiUrl = paramApi;
+          if (paramDevice) cfg.deviceName = paramDevice;
+          localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg));
+        }
+      } catch (e) {}
+      return cfg;
+    }
+
+    function saveCloudConfig() {
+      try {
+        localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig));
+      } catch (e) {}
+    }
+
+    function isCloudMode() {
+      return !!(cloudConfig.apiUrl && cloudConfig.apiUrl.startsWith('https://'));
+    }
+
+    async function cloudRequest(action, payload = {}) {
+      if (!isCloudMode()) throw new Error('尚未設定雲端網址');
+      const res = await fetch(cloudConfig.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, ...payload })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data;
+    }
+
+    async function syncCloudState(showNotify = false) {
+      if (!isCloudMode() || isDrawing) return false;
+      try {
+        const data = await cloudRequest('getState');
+        if (data && data.ok && data.state) {
+          const localSound = state.soundEnabled;
+          state = data.state;
+          state.soundEnabled = localSound;
+          lastCloudSyncTime = new Date().toTimeString().slice(0, 8);
+          saveStateLocalOnly();
+          renderUI();
+          if (document.getElementById('admin-overlay').classList.contains('show')) {
+            renderAdminLogs();
+            renderInventory();
+          }
+          updateCloudStatusUI();
+          if (showNotify) showToast('✅ 已與 Google 試算表同步最新獎池！');
+          return true;
+        }
+        if (showNotify) showToast('❌ 雲端回傳格式錯誤');
+        return false;
+      } catch (e) {
+        console.error('雲端同步失敗:', e);
+        if (showNotify) showToast('❌ 無法連線至 Google Apps Script，請確認網址與部署權限');
+        return false;
+      }
+    }
+
+    function startCloudPolling() {
+      if (cloudSyncTimer) clearInterval(cloudSyncTimer);
+      if (isCloudMode()) {
+        cloudSyncTimer = setInterval(() => {
+          syncCloudState(false);
+        }, 5000);
+      }
+    }
+
+    function updateCloudStatusUI() {
+      const btn = document.getElementById('btn-cloud-status');
+      const detail = document.getElementById('cloud-status-detail');
+      if (isCloudMode()) {
+        if (btn) {
+          btn.classList.add('active');
+          btn.textContent = `☁️ 多台同步 (${cloudConfig.deviceName})`;
+        }
+        if (detail) {
+          detail.textContent = `目前狀態：☁️ 已連線多台雲端同步（裝置：${cloudConfig.deviceName}${lastCloudSyncTime ? '・上次同步 ' + lastCloudSyncTime : ''}）`;
+        }
+      } else {
+        if (btn) {
+          btn.classList.remove('active');
+          btn.textContent = '💻 單機模式';
+        }
+        if (detail) {
+          detail.textContent = '目前狀態：💻 單機模式（未連線雲端）';
+        }
+      }
+    }
+
+    function openCloudSettings() {
+      openAdmin('cloud');
+    }
+
+    async function connectCloud() {
+      const url = document.getElementById('cfg-cloud-url').value.trim();
+      const dev = document.getElementById('cfg-device-name').value.trim() || generateDefaultDeviceName();
+      if (!url.startsWith('https://')) {
+        showToast('❌ 請輸入正確的 https:// 開頭 Apps Script 網址');
+        return;
+      }
+      cloudConfig.apiUrl = url;
+      cloudConfig.deviceName = dev;
+      saveCloudConfig();
+      showToast('⏳ 正在連線並同步雲端獎池...');
+      const ok = await syncCloudState(false);
+      if (ok) {
+        startCloudPolling();
+        populateAdminFields();
+        showToast('✅ 多台雲端同步已啟用！');
+      } else {
+        showToast('❌ 連線失敗，請確認 Apps Script 已部署為「所有人」可存取');
+      }
+      updateCloudStatusUI();
+    }
+
+    function disconnectCloud() {
+      if (!isCloudMode()) {
+        showToast('目前已經是單機模式');
+        return;
+      }
+      if (!confirm('確定要斷開雲端連線並切回單機模式嗎？')) return;
+      cloudConfig.apiUrl = '';
+      saveCloudConfig();
+      if (cloudSyncTimer) clearInterval(cloudSyncTimer);
+      document.getElementById('cfg-cloud-url').value = '';
+      updateCloudStatusUI();
+      showToast('🔌 已切換回單機模式');
+    }
+
+    function copyShareUrl() {
+      const url = (document.getElementById('cfg-cloud-url').value || cloudConfig.apiUrl || '').trim();
+      if (!url.startsWith('https://')) {
+        showToast('請先輸入並連線 Google Apps Script 網址');
+        return;
+      }
+      const base = window.location.origin + window.location.pathname;
+      const shareUrl = `${base}?api=${encodeURIComponent(url)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          showToast('📋 已複製多台共用網址！傳給其他平板打開即可自動同步');
+        }).catch(() => {
+          prompt('請複製以下多台共用網址：', shareUrl);
+        });
+      } else {
+        prompt('請複製以下多台共用網址：', shareUrl);
+      }
+    }
 
     // ================= IndexedDB 雙重備援持久化 =================
     const IDB_NAME = 'MissionLotteryDB';
@@ -1270,25 +1485,35 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
           if (!parsed || !parsed.config || !Array.isArray(parsed.tier1Pool) || !Array.isArray(parsed.logs)) {
             showToast('❌ 檔案格式不正確，請選擇本系統匯出的 JSON 備份檔');
             return;
           }
-          if (!confirm(`確定要載入此備份檔嗎？（內含 ${parsed.logs.length} 筆抽獎紀錄，將覆蓋目前畫面進度）`)) {
+          if (!confirm(`確定要載入此備份檔嗎？（內含 ${parsed.logs.length} 筆抽獎紀錄，將覆蓋目前${isCloudMode() ? '雲端所有裝置的' : '畫面'}進度）`)) {
             return;
           }
-          state = parsed;
+          if (isCloudMode()) {
+            showToast('⏳ 正在將備份寫入雲端 Google 試算表...');
+            const res = await cloudRequest('importState', { state: parsed });
+            if (!res.ok) {
+              showToast('❌ 雲端匯入失敗：' + (res.error || '未知錯誤'));
+              return;
+            }
+            state = res.state;
+          } else {
+            state = parsed;
+          }
           saveState();
           renderUI();
           renderAdminLogs();
           renderInventory();
           populateAdminFields();
-          showToast(`✅ 已成功還原 ${parsed.logs.length} 筆抽獎紀錄與獎池進度！`);
+          showToast(`✅ 已成功還原 ${state.logs.length} 筆抽獎紀錄與獎池進度！`);
         } catch (err) {
-          showToast('❌ 讀取 JSON 檔案失敗，請確認檔案未損毀');
+          showToast('❌ 讀取或同步 JSON 檔案失敗，請確認檔案未損毀');
         } finally {
           event.target.value = '';
         }
@@ -1311,7 +1536,7 @@
       return createInitialState();
     }
 
-    function saveState() {
+    function saveStateLocalOnly() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
@@ -1319,6 +1544,10 @@
       }
       idbSaveState(state);
       writeToAutoSaveFile();
+    }
+
+    function saveState() {
+      saveStateLocalOnly();
     }
 
     // ================= 音效系統 (Web Audio API，免外部檔案) =================
@@ -1589,18 +1818,68 @@
 
       let ticks = 0;
       const maxTicks = 18;
-      const interval = setInterval(() => {
-        rollingText.textContent = sampleNames[ticks % sampleNames.length];
-        playTickSound();
-        ticks++;
-        if (ticks >= maxTicks) {
-          clearInterval(interval);
-          finalizeDraw(mode);
-        }
-      }, 85);
+
+      if (isCloudMode()) {
+        // 雲端模式：同時播放滾動動畫與請求伺服器原子性扣庫存抽獎
+        let animDone = false;
+        let cloudRes = null;
+        let cloudErr = null;
+        let cloudDone = false;
+
+        const tryFinishCloud = () => {
+          if (!animDone || !cloudDone) return;
+          if (cloudErr || !cloudRes || !cloudRes.ok) {
+            closeDrawModal();
+            if (cloudRes && cloudRes.state) {
+              const localSound = state.soundEnabled;
+              state = cloudRes.state;
+              state.soundEnabled = localSound;
+              saveStateLocalOnly();
+              renderUI();
+            }
+            showToast('❌ ' + (cloudErr || (cloudRes && cloudRes.error) || '雲端抽獎失敗，請重試'));
+            return;
+          }
+          const localSound = state.soundEnabled;
+          state = cloudRes.state;
+          state.soundEnabled = localSound;
+          lastCloudSyncTime = new Date().toTimeString().slice(0, 8);
+          saveStateLocalOnly();
+          updateCloudStatusUI();
+          showDrawResult(cloudRes.record);
+        };
+
+        cloudRequest('draw', { mode, deviceName: cloudConfig.deviceName })
+          .then(res => { cloudRes = res; cloudDone = true; tryFinishCloud(); })
+          .catch(err => { cloudErr = '網路連線異常，請重試'; cloudDone = true; tryFinishCloud(); });
+
+        const interval = setInterval(() => {
+          rollingText.textContent = sampleNames[ticks % sampleNames.length];
+          playTickSound();
+          ticks++;
+          if (ticks >= maxTicks) {
+            clearInterval(interval);
+            animDone = true;
+            if (!cloudDone) {
+              rollingText.textContent = '☁️ 雲端確認獎項中...';
+            }
+            tryFinishCloud();
+          }
+        }, 85);
+      } else {
+        const interval = setInterval(() => {
+          rollingText.textContent = sampleNames[ticks % sampleNames.length];
+          playTickSound();
+          ticks++;
+          if (ticks >= maxTicks) {
+            clearInterval(interval);
+            finalizeLocalDraw(mode);
+          }
+        }, 85);
+      }
     }
 
-    function finalizeDraw(mode) {
+    function finalizeLocalDraw(mode) {
       let t1Res = null;
       let t2Res = null;
 
@@ -1621,12 +1900,21 @@
       const record = {
         seq: seqLabel,
         time: timeStr,
+        device: '本機',
         mode,
         tier1: t1Res,
         tier2: t2Res
       };
       state.logs.unshift(record);
       saveState();
+      showDrawResult(record);
+    }
+
+    function showDrawResult(record) {
+      const t1Res = record.tier1;
+      const t2Res = record.tier2;
+      const seqLabel = record.seq;
+      const timeStr = record.time;
 
       // 顯示結果
       const modal = document.getElementById('draw-modal');
@@ -1802,7 +2090,7 @@
     }
 
     // ================= 管理後台 =================
-    function openAdmin() {
+    function openAdmin(defaultTab = null) {
       if (state.config.adminPassword) {
         const pwd = prompt('請輸入管理後台密碼：');
         if (pwd === null) return;
@@ -1814,7 +2102,12 @@
       populateAdminFields();
       renderAdminLogs();
       renderInventory();
+      updateCloudStatusUI();
       document.getElementById('admin-overlay').classList.add('show');
+      if (defaultTab === 'cloud') {
+        const btn = document.getElementById('tab-btn-cloud');
+        if (btn) switchTab('cloud', btn);
+      }
     }
 
     function closeAdmin() {
@@ -1841,6 +2134,10 @@
       document.getElementById('cfg-show-watch-left').checked = cfg.showWatchLeft;
       document.getElementById('cfg-show-combo').checked = cfg.showComboCard;
       document.getElementById('cfg-password').value = cfg.adminPassword || '';
+      const cloudUrlEl = document.getElementById('cfg-cloud-url');
+      const devNameEl = document.getElementById('cfg-device-name');
+      if (cloudUrlEl) cloudUrlEl.value = cloudConfig.apiUrl || '';
+      if (devNameEl) devNameEl.value = cloudConfig.deviceName || '';
     }
 
     document.getElementById('cfg-t1-prizes').addEventListener('input', (e) => {
@@ -1848,7 +2145,7 @@
       document.getElementById('cfg-t1-line-count').textContent = lines.length;
     });
 
-    function saveSettings(rebuildPool) {
+    async function saveSettings(rebuildPool) {
       const title = document.getElementById('cfg-title').value.trim() || '闖關達標自助抽獎系統';
       const bonusCardCount = Math.max(0, parseInt(document.getElementById('cfg-bonus-count').value, 10) || 0);
       const watchCount = Math.max(1, parseInt(document.getElementById('cfg-watch-count').value, 10) || 1);
@@ -1861,21 +2158,47 @@
       const showComboCard = document.getElementById('cfg-show-combo').checked;
       const adminPassword = document.getElementById('cfg-password').value.trim();
 
+      const newConfig = {
+        ...state.config,
+        title,
+        tier1Prizes,
+        bonusCardCount,
+        watchCount,
+        tier2TotalTickets,
+        showWatchLeft,
+        showComboCard,
+        adminPassword
+      };
+
       if (rebuildPool) {
-        if (!confirm('重新建立獎池將會清空目前的抽獎紀錄與已抽出狀態，確定要執行嗎？')) {
+        if (!confirm(`重新建立獎池將會清空${isCloudMode() ? '雲端所有裝置的' : '目前的'}抽獎紀錄與已抽出狀態，確定要執行嗎？`)) {
           return;
         }
-        const newConfig = {
-          ...state.config,
-          title,
-          tier1Prizes,
-          bonusCardCount,
-          watchCount,
-          tier2TotalTickets,
-          showWatchLeft,
-          showComboCard,
-          adminPassword
-        };
+      }
+
+      if (isCloudMode()) {
+        try {
+          showToast('⏳ 正在同步設定至雲端...');
+          const res = await cloudRequest('saveSettings', { config: newConfig, rebuildPool });
+          if (!res.ok) {
+            showToast('❌ 雲端儲存失敗：' + (res.error || '未知錯誤'));
+            return;
+          }
+          const localSound = state.soundEnabled;
+          state = res.state;
+          state.soundEnabled = localSound;
+          saveStateLocalOnly();
+          renderUI();
+          renderAdminLogs();
+          renderInventory();
+          showToast(rebuildPool ? '✅ 已於雲端重新建立獎池！' : '✅ 已同步外觀與權限設定至雲端！');
+        } catch (e) {
+          showToast('❌ 無法連線雲端儲存設定');
+        }
+        return;
+      }
+
+      if (rebuildPool) {
         const soundEnabled = state.soundEnabled;
         state = createInitialState(newConfig);
         state.soundEnabled = soundEnabled;
@@ -1909,7 +2232,7 @@
 
       const tbody = document.getElementById('admin-log-tbody');
       if (state.logs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">目前沒有抽獎紀錄</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">目前沒有抽獎紀錄</td></tr>';
         return;
       }
       const modeMap = { tier1: '條件一', tier2: '條件二', combo: '雙抽' };
@@ -1917,6 +2240,7 @@
         <tr>
           <td><strong>${l.seq}</strong></td>
           <td>${l.time}</td>
+          <td>${escapeHtml(l.device || '本機')}</td>
           <td>${modeMap[l.mode] || l.mode}</td>
           <td>${l.tier1 ? escapeHtml(l.tier1.name) : '—'}</td>
           <td style="${l.tier2 && l.tier2.type === 'grand' ? 'color:var(--accent-gold);font-weight:700;' : ''}">
@@ -1926,13 +2250,35 @@
       `).join('');
     }
 
-    function undoLastDraw() {
+    async function undoLastDraw() {
       if (state.logs.length === 0) {
         showToast('目前沒有可撤銷的紀錄');
         return;
       }
       const latest = state.logs[0];
       if (!confirm(`確定要撤銷最新一筆抽獎紀錄 (${latest.seq}) 並將獎項放回獎池嗎？`)) {
+        return;
+      }
+
+      if (isCloudMode()) {
+        try {
+          showToast('⏳ 正在從雲端撤銷...');
+          const res = await cloudRequest('undo');
+          if (!res.ok) {
+            showToast('❌ 撤銷失敗：' + (res.error || '未知錯誤'));
+            return;
+          }
+          const localSound = state.soundEnabled;
+          state = res.state;
+          state.soundEnabled = localSound;
+          saveStateLocalOnly();
+          renderUI();
+          renderAdminLogs();
+          renderInventory();
+          showToast(`↩️ 已從雲端撤銷 ${res.undoneSeq} 並還原回獎池`);
+        } catch (e) {
+          showToast('❌ 連線失敗，無法撤銷');
+        }
         return;
       }
 
@@ -1985,9 +2331,32 @@
         `目前下一抽中手環機率：<strong>${rate}%</strong>`;
     }
 
-    function resetAllProgress() {
-      if (!confirm('確定要清空所有抽獎紀錄並將所有獎池恢復為初始數量嗎？')) return;
+    async function resetAllProgress() {
+      if (!confirm(`確定要清空${isCloudMode() ? '雲端所有裝置的' : '所有'}抽獎紀錄並將獎池恢復為初始數量嗎？`)) return;
       if (!confirm('再次確認：清空後無法復原，確定重置？')) return;
+
+      if (isCloudMode()) {
+        try {
+          showToast('⏳ 正在重置雲端獎池...');
+          const res = await cloudRequest('reset');
+          if (!res.ok) {
+            showToast('❌ 重置失敗：' + (res.error || '未知錯誤'));
+            return;
+          }
+          const localSound = state.soundEnabled;
+          state = res.state;
+          state.soundEnabled = localSound;
+          saveStateLocalOnly();
+          renderUI();
+          renderAdminLogs();
+          renderInventory();
+          showToast('🗑️ 已重置雲端所有抽獎進度！');
+        } catch (e) {
+          showToast('❌ 連線失敗，無法重置雲端');
+        }
+        return;
+      }
+
       const soundEnabled = state.soundEnabled;
       state = createInitialState({ ...state.config });
       state.soundEnabled = soundEnabled;
@@ -2047,10 +2416,14 @@
       toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
-    // 初始化畫面，並嘗試從 IndexedDB 雙重備援恢復（避免 localStorage 被清空）
+    // 初始化畫面，若已設定雲端則自動同步並開始定期輪詢
     renderUI();
+    updateCloudStatusUI();
     (async () => {
-      if (state.logs.length === 0) {
+      if (isCloudMode()) {
+        await syncCloudState(false);
+        startCloudPolling();
+      } else if (state.logs.length === 0) {
         const idbData = await idbLoadState();
         if (idbData && idbData.config && Array.isArray(idbData.tier1Pool) && idbData.logs && idbData.logs.length > 0) {
           state = idbData;
