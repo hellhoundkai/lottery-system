@@ -5,21 +5,147 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>闖關達標自助抽獎系統</title>
   <style>
-    :root {
-      --bg-dark: #45060d;
-      --bg-grad-1: #7f101d;
-      --bg-grad-2: #2d0308;
-      --card-bg: rgba(88, 10, 20, 0.72);
-      --card-border: rgba(253, 224, 71, 0.34);
-      --text-main: #fffbeb;
-      --text-muted: #fde68a;
+    /* ================== 5 種內建高貴風格配色主題 ================== */
+    /* 1. 尊榮黑金（預設：高貴典雅、奧斯卡頒獎典禮質感） */
+    :root,
+    body[data-theme="royal-gold"] {
+      --body-bg: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.2) 0%, transparent 48%), radial-gradient(circle at 20% 25%, #1c1917 0%, #0c0a09 55%, #050505 100%);
+      --orb1-bg: #d97706;
+      --orb2-bg: #f59e0b;
+      --orb3-bg: #fef08a;
+      --header-bg: linear-gradient(180deg, rgba(16, 14, 12, 0.94), rgba(12, 10, 9, 0.84));
+      --header-border: rgba(234, 179, 8, 0.35);
+      --pill-bg: rgba(28, 25, 23, 0.85);
+      --pill-border: rgba(234, 179, 8, 0.38);
+      --card-surface: linear-gradient(165deg, rgba(32, 28, 24, 0.86), rgba(16, 14, 12, 0.94));
+      --card-surface-t2: linear-gradient(165deg, rgba(48, 36, 18, 0.82), rgba(20, 16, 12, 0.94));
+      --card-surface-combo: linear-gradient(155deg, rgba(66, 46, 16, 0.85), rgba(24, 18, 12, 0.96));
+      --card-border-t1: rgba(234, 179, 8, 0.32);
+      --card-border-t2: rgba(251, 191, 36, 0.55);
+      --card-border-combo: #eab308;
+      --tag-bg: rgba(12, 10, 9, 0.72);
+      --recent-bg: rgba(20, 18, 16, 0.82);
+      --admin-bg: linear-gradient(165deg, #1c1917, #0c0a09);
+      --btn-t1-bg: linear-gradient(135deg, #78350f, #b45309, #d97706);
+      --btn-t1-color: #fffbeb;
+      --btn-combo-bg: linear-gradient(135deg, #b45309, #eab308, #f59e0b);
+      --btn-combo-color: #1c1917;
+      --btn-t2-bg: linear-gradient(135deg, #d97706, #fde047, #ca8a04);
+      --btn-t2-color: #1c1917;
+      --text-main: #fafaf9;
+      --text-muted: #e7e5e4;
       --accent-gold: #fcd34d;
-      --accent-gold-dark: #d97706;
       --accent-cyan: #fde047;
-      --accent-purple: #fb7185;
-      --accent-pink: #f43f5e;
-      --accent-emerald: #fbbf24;
+      --card-border: rgba(234, 179, 8, 0.3);
       --danger: #dc2626;
+    }
+
+    /* 2. 皇室酒紅金（高雅絲絨酒紅 × 玫瑰香檳金） */
+    body[data-theme="velvet-burgundy"] {
+      --body-bg: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.16) 0%, transparent 45%), radial-gradient(circle at 20% 20%, #4c111d 0%, #2b0810 52%, #140307 100%);
+      --orb1-bg: #9f1239;
+      --orb2-bg: #d97706;
+      --orb3-bg: #fde68a;
+      --header-bg: linear-gradient(180deg, rgba(43, 8, 16, 0.94), rgba(28, 5, 11, 0.84));
+      --header-border: rgba(251, 191, 36, 0.35);
+      --pill-bg: rgba(76, 17, 29, 0.72);
+      --pill-border: rgba(253, 224, 71, 0.35);
+      --card-surface: linear-gradient(165deg, rgba(74, 16, 28, 0.78), rgba(34, 7, 13, 0.92));
+      --card-surface-t2: linear-gradient(165deg, rgba(92, 42, 18, 0.72), rgba(40, 9, 16, 0.92));
+      --card-surface-combo: linear-gradient(155deg, rgba(108, 22, 40, 0.86), rgba(46, 10, 20, 0.95));
+      --card-border-t1: rgba(251, 191, 36, 0.35);
+      --card-border-t2: rgba(253, 224, 71, 0.58);
+      --card-border-combo: #fbbf24;
+      --tag-bg: rgba(28, 5, 11, 0.72);
+      --recent-bg: rgba(38, 8, 15, 0.78);
+      --admin-bg: linear-gradient(165deg, #2d0912, #170409);
+      --btn-t1-bg: linear-gradient(135deg, #9f1239, #be123c, #e11d48);
+      --btn-t1-color: #fffbeb;
+      --btn-combo-bg: linear-gradient(135deg, #be123c, #d97706, #f59e0b);
+      --btn-combo-color: #fffbeb;
+      --btn-t2-bg: linear-gradient(135deg, #d97706, #fde047, #b45309);
+      --btn-t2-color: #2b0810;
+    }
+
+    /* 3. 午夜藍寶石（皇家深靛藍 × 璀璨星光金） */
+    body[data-theme="midnight-sapphire"] {
+      --body-bg: radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.16) 0%, transparent 45%), radial-gradient(circle at 18% 22%, #172554 0%, #0b132b 52%, #050814 100%);
+      --orb1-bg: #1d4ed8;
+      --orb2-bg: #d97706;
+      --orb3-bg: #fef08a;
+      --header-bg: linear-gradient(180deg, rgba(11, 19, 43, 0.94), rgba(7, 12, 28, 0.84));
+      --header-border: rgba(251, 191, 36, 0.35);
+      --pill-bg: rgba(23, 37, 84, 0.72);
+      --pill-border: rgba(253, 224, 71, 0.35);
+      --card-surface: linear-gradient(165deg, rgba(23, 37, 84, 0.76), rgba(10, 17, 40, 0.92));
+      --card-surface-t2: linear-gradient(165deg, rgba(52, 42, 24, 0.74), rgba(12, 20, 44, 0.92));
+      --card-surface-combo: linear-gradient(155deg, rgba(30, 58, 138, 0.82), rgba(15, 23, 42, 0.95));
+      --card-border-t1: rgba(147, 197, 253, 0.35);
+      --card-border-t2: rgba(251, 191, 36, 0.6);
+      --card-border-combo: #fbbf24;
+      --tag-bg: rgba(9, 14, 32, 0.72);
+      --recent-bg: rgba(12, 20, 44, 0.78);
+      --admin-bg: linear-gradient(165deg, #111c3a, #080d1e);
+      --btn-t1-bg: linear-gradient(135deg, #1e40af, #2563eb, #3b82f6);
+      --btn-t1-color: #fffbeb;
+      --btn-combo-bg: linear-gradient(135deg, #1d4ed8, #d97706, #f59e0b);
+      --btn-combo-color: #fffbeb;
+      --btn-t2-bg: linear-gradient(135deg, #d97706, #fde047, #b45309);
+      --btn-t2-color: #0b132b;
+    }
+
+    /* 4. 翡翠祖母綠（歐式宮廷深綠 × 復古鎏金） */
+    body[data-theme="emerald-palace"] {
+      --body-bg: radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.17) 0%, transparent 45%), radial-gradient(circle at 18% 22%, #064e3b 0%, #022c22 52%, #011611 100%);
+      --orb1-bg: #059669;
+      --orb2-bg: #d97706;
+      --orb3-bg: #fef08a;
+      --header-bg: linear-gradient(180deg, rgba(2, 44, 34, 0.94), rgba(1, 28, 22, 0.84));
+      --header-border: rgba(251, 191, 36, 0.35);
+      --pill-bg: rgba(6, 78, 59, 0.72);
+      --pill-border: rgba(253, 224, 71, 0.35);
+      --card-surface: linear-gradient(165deg, rgba(6, 78, 59, 0.72), rgba(2, 34, 26, 0.92));
+      --card-surface-t2: linear-gradient(165deg, rgba(66, 56, 20, 0.72), rgba(3, 38, 28, 0.92));
+      --card-surface-combo: linear-gradient(155deg, rgba(6, 95, 70, 0.82), rgba(4, 42, 32, 0.95));
+      --card-border-t1: rgba(110, 231, 183, 0.35);
+      --card-border-t2: rgba(251, 191, 36, 0.6);
+      --card-border-combo: #fbbf24;
+      --tag-bg: rgba(2, 26, 20, 0.72);
+      --recent-bg: rgba(3, 34, 26, 0.78);
+      --admin-bg: linear-gradient(165deg, #05382b, #021c15);
+      --btn-t1-bg: linear-gradient(135deg, #047857, #059669, #10b981);
+      --btn-t1-color: #fffbeb;
+      --btn-combo-bg: linear-gradient(135deg, #047857, #d97706, #f59e0b);
+      --btn-combo-color: #fffbeb;
+      --btn-t2-bg: linear-gradient(135deg, #d97706, #fde047, #b45309);
+      --btn-t2-color: #022c22;
+    }
+
+    /* 5. 喜氣紅金（傳統節慶正紅 × 耀眼金光） */
+    body[data-theme="festive-crimson"] {
+      --body-bg: radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.24) 0%, transparent 45%), radial-gradient(circle at 18% 25%, #991b1b 0%, #5c0913 48%, #2a0408 100%);
+      --orb1-bg: #ef4444;
+      --orb2-bg: #f59e0b;
+      --orb3-bg: #fde047;
+      --header-bg: linear-gradient(180deg, rgba(69, 6, 13, 0.92), rgba(50, 4, 10, 0.8));
+      --header-border: rgba(251, 191, 36, 0.38);
+      --pill-bg: rgba(127, 29, 29, 0.65);
+      --pill-border: rgba(253, 224, 71, 0.42);
+      --card-surface: linear-gradient(165deg, rgba(127, 29, 29, 0.72), rgba(69, 10, 10, 0.85));
+      --card-surface-t2: linear-gradient(165deg, rgba(146, 64, 14, 0.65), rgba(88, 12, 16, 0.88));
+      --card-surface-combo: linear-gradient(155deg, rgba(185, 28, 28, 0.85), rgba(120, 12, 32, 0.92));
+      --card-border-t1: rgba(251, 146, 60, 0.55);
+      --card-border-t2: rgba(251, 191, 36, 0.65);
+      --card-border-combo: #fbbf24;
+      --tag-bg: rgba(69, 10, 10, 0.65);
+      --recent-bg: rgba(69, 10, 10, 0.65);
+      --admin-bg: linear-gradient(165deg, #3b070e, #220408);
+      --btn-t1-bg: linear-gradient(135deg, #dc2626, #ea580c);
+      --btn-t1-color: #fffbeb;
+      --btn-combo-bg: linear-gradient(135deg, #e11d48, #f59e0b);
+      --btn-combo-color: #fffbeb;
+      --btn-t2-bg: linear-gradient(135deg, #f59e0b, #fde047, #d97706);
+      --btn-t2-color: #450a0a;
     }
 
     * {
@@ -31,29 +157,29 @@
 
     body {
       font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.24) 0%, transparent 45%),
-        radial-gradient(circle at 18% 25%, #991b1b 0%, #5c0913 48%, #2a0408 100%);
+      background: var(--body-bg);
       color: var(--text-main);
       min-height: 100vh;
       overflow-x: hidden;
       display: flex;
       flex-direction: column;
+      transition: background 0.45s ease;
     }
 
-    /* 背景喜慶金紅光暈裝飾 */
+    /* 背景光暈裝飾 */
     .bg-orb {
       position: fixed;
       border-radius: 50%;
       filter: blur(95px);
-      opacity: 0.32;
+      opacity: 0.24;
       pointer-events: none;
       z-index: 0;
       animation: floatOrb 8s ease-in-out infinite alternate;
+      transition: background 0.45s ease;
     }
-    .orb-1 { width: 460px; height: 460px; background: #ef4444; top: -130px; left: -110px; }
-    .orb-2 { width: 420px; height: 420px; background: #f59e0b; bottom: -110px; right: -90px; animation-delay: -3s; }
-    .orb-3 { width: 360px; height: 360px; background: #fde047; top: 38%; left: 50%; transform: translate(-50%, -50%); opacity: 0.16; }
+    .orb-1 { width: 460px; height: 460px; background: var(--orb1-bg); top: -130px; left: -110px; }
+    .orb-2 { width: 420px; height: 420px; background: var(--orb2-bg); bottom: -110px; right: -90px; animation-delay: -3s; }
+    .orb-3 { width: 360px; height: 360px; background: var(--orb3-bg); top: 38%; left: 50%; transform: translate(-50%, -50%); opacity: 0.14; }
 
     @keyframes floatOrb {
       0% { transform: translateY(0) scale(1); }
@@ -78,9 +204,9 @@
       justify-content: space-between;
       align-items: center;
       padding: 16px 28px;
-      background: linear-gradient(180deg, rgba(69, 6, 13, 0.92), rgba(50, 4, 10, 0.8));
+      background: var(--header-bg);
       backdrop-filter: blur(14px);
-      border-bottom: 2px solid rgba(251, 191, 36, 0.35);
+      border-bottom: 1.5px solid var(--header-border);
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
       flex-wrap: wrap;
       gap: 12px;
@@ -96,28 +222,27 @@
       width: 46px;
       height: 46px;
       border-radius: 14px;
-      background: linear-gradient(135deg, #fde047, #f59e0b 55%, #dc2626);
-      border: 2px solid #fef08a;
+      background: linear-gradient(135deg, #fde047, #d97706 65%, #92400e);
+      border: 1.5px solid #fef08a;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 25px;
-      box-shadow: 0 4px 20px rgba(251, 191, 36, 0.55);
+      font-size: 24px;
+      box-shadow: 0 4px 18px rgba(234, 179, 8, 0.4);
     }
 
     .brand h1 {
       font-size: 1.4rem;
       font-weight: 900;
       letter-spacing: 1px;
-      background: linear-gradient(90deg, #fffbeb, #fde047, #fbbf24);
+      background: linear-gradient(90deg, #fffbeb, #fde047, #f59e0b);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 2px 6px rgba(251, 191, 36, 0.28));
     }
 
     .brand-sub {
       font-size: 0.8rem;
-      color: rgba(254, 240, 138, 0.82);
+      color: rgba(254, 240, 138, 0.78);
     }
 
     .header-actions {
@@ -133,47 +258,96 @@
       gap: 6px;
       padding: 7px 14px;
       border-radius: 999px;
-      background: rgba(127, 29, 29, 0.65);
-      border: 1px solid rgba(253, 224, 71, 0.42);
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
       font-size: 0.86rem;
       color: #fef3c7;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .stat-pill strong {
       color: #fde047;
       font-variant-numeric: tabular-nums;
     }
     .stat-pill.gold {
-      background: linear-gradient(135deg, rgba(180, 83, 9, 0.55), rgba(153, 27, 27, 0.65));
-      border-color: rgba(251, 191, 36, 0.7);
+      border-color: rgba(251, 191, 36, 0.65);
     }
     .stat-pill.gold strong {
       color: #fef08a;
     }
 
-    .icon-btn {
-      background: rgba(153, 27, 27, 0.55);
-      border: 1px solid rgba(253, 224, 71, 0.38);
+    .icon-btn, .theme-select {
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
       color: #fffbeb;
-      padding: 8px 14px;
+      padding: 8px 13px;
       border-radius: 10px;
       cursor: pointer;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       transition: all 0.2s ease;
+      font-family: inherit;
     }
-    .icon-btn:hover {
-      background: rgba(185, 28, 28, 0.8);
+    .theme-select option {
+      background: #1c1917;
+      color: #fffbeb;
+    }
+    .icon-btn:hover, .theme-select:hover {
       border-color: #fde047;
       transform: translateY(-1px);
     }
     .icon-btn.active {
       border-color: #fde047;
       color: #fde047;
-      background: rgba(180, 83, 9, 0.45);
+    }
+
+    /* 風格色卡選擇器（後台用） */
+    .theme-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .theme-card-opt {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      color: #fffbeb;
+      font-family: inherit;
+    }
+    .theme-card-opt:hover {
+      border-color: rgba(253, 224, 71, 0.6);
+      transform: translateY(-2px);
+    }
+    .theme-card-opt.active {
+      border-color: #fde047;
+      background: rgba(251, 191, 36, 0.16);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.25);
+    }
+    .theme-swatches {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+    .theme-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .theme-card-opt .t-name {
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .theme-card-opt .t-desc {
+      font-size: 0.72rem;
+      opacity: 0.75;
+      margin-top: 2px;
     }
 
     /* 主內容區 */
@@ -200,13 +374,13 @@
       font-weight: 900;
       letter-spacing: 1.5px;
       margin-bottom: 10px;
-      background: linear-gradient(180deg, #fffbeb 15%, #fde047 65%, #f59e0b 100%);
+      background: linear-gradient(180deg, #fffbeb 15%, #fde047 65%, #d97706 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.45));
     }
     .hero-banner p {
-      color: rgba(254, 243, 199, 0.88);
+      color: rgba(254, 243, 199, 0.82);
       font-size: 1.04rem;
     }
 
@@ -219,8 +393,8 @@
 
     .pool-card {
       position: relative;
-      background: linear-gradient(165deg, rgba(127, 29, 29, 0.72), rgba(69, 10, 10, 0.85));
-      border: 2px solid rgba(253, 224, 71, 0.35);
+      background: var(--card-surface);
+      border: 1.5px solid var(--card-border-t1);
       border-radius: 26px;
       padding: 28px 24px;
       backdrop-filter: blur(16px);
@@ -228,15 +402,15 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 18px;
-      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.4s ease;
       overflow: hidden;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(254, 240, 138, 0.25);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(254, 240, 138, 0.2);
     }
     .pool-card::before {
       content: "";
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at top right, rgba(253, 224, 71, 0.15), transparent 55%);
+      background: radial-gradient(circle at top right, rgba(253, 224, 71, 0.11), transparent 55%);
       pointer-events: none;
     }
     .pool-card:hover {
@@ -244,32 +418,30 @@
     }
 
     .pool-card.tier1 {
-      border-color: rgba(251, 146, 60, 0.55);
-      box-shadow: 0 14px 38px rgba(220, 38, 38, 0.28);
+      border-color: var(--card-border-t1);
     }
     .pool-card.tier1:hover {
       border-color: #fde047;
-      box-shadow: 0 18px 46px rgba(245, 158, 11, 0.35);
+      box-shadow: 0 18px 46px rgba(234, 179, 8, 0.22);
     }
 
     .pool-card.tier2 {
-      background: linear-gradient(165deg, rgba(146, 64, 14, 0.65), rgba(88, 12, 16, 0.88));
-      border-color: rgba(251, 191, 36, 0.65);
-      box-shadow: 0 14px 38px rgba(245, 158, 11, 0.25);
+      background: var(--card-surface-t2);
+      border-color: var(--card-border-t2);
     }
     .pool-card.tier2:hover {
       border-color: #fef08a;
-      box-shadow: 0 18px 48px rgba(251, 191, 36, 0.42);
+      box-shadow: 0 18px 48px rgba(251, 191, 36, 0.3);
     }
 
     .pool-card.combo {
-      border: 2px solid #fbbf24;
-      background: linear-gradient(155deg, rgba(185, 28, 28, 0.85), rgba(120, 12, 32, 0.92));
-      box-shadow: 0 16px 46px rgba(251, 191, 36, 0.28), 0 0 24px rgba(244, 63, 94, 0.22);
+      border: 2px solid var(--card-border-combo);
+      background: var(--card-surface-combo);
+      box-shadow: 0 16px 46px rgba(234, 179, 8, 0.22);
     }
     .pool-card.combo:hover {
       border-color: #fef08a;
-      box-shadow: 0 20px 54px rgba(251, 191, 36, 0.45);
+      box-shadow: 0 20px 54px rgba(251, 191, 36, 0.38);
     }
 
     .badge {
@@ -282,11 +454,11 @@
       font-weight: 800;
       width: fit-content;
       letter-spacing: 0.5px;
-      border: 1px solid rgba(254, 240, 138, 0.4);
+      border: 1px solid rgba(254, 240, 138, 0.38);
     }
-    .tier1 .badge { background: rgba(234, 88, 12, 0.35); color: #fed7aa; }
-    .tier2 .badge { background: rgba(217, 119, 6, 0.4); color: #fef08a; }
-    .combo .badge { background: linear-gradient(90deg, #f59e0b, #dc2626); color: #fffbeb; border-color: #fde047; }
+    .tier1 .badge { background: rgba(217, 119, 6, 0.26); color: #fde68a; }
+    .tier2 .badge { background: rgba(234, 179, 8, 0.28); color: #fef08a; }
+    .combo .badge { background: linear-gradient(90deg, #b45309, #eab308); color: #1c1917; border-color: #fef08a; }
 
     .card-header {
       display: flex;
@@ -310,7 +482,7 @@
     }
 
     .pool-desc {
-      color: rgba(255, 251, 235, 0.86);
+      color: rgba(255, 251, 235, 0.82);
       font-size: 0.92rem;
       line-height: 1.55;
     }
@@ -325,8 +497,8 @@
       font-weight: 600;
       padding: 5px 11px;
       border-radius: 9px;
-      background: rgba(69, 10, 10, 0.65);
-      border: 1px solid rgba(253, 224, 71, 0.3);
+      background: var(--tag-bg);
+      border: 1px solid rgba(253, 224, 71, 0.28);
       color: #fef3c7;
     }
 
@@ -345,7 +517,7 @@
     .progress-bar {
       height: 9px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.35);
+      background: rgba(0, 0, 0, 0.38);
       border: 1px solid rgba(253, 224, 71, 0.22);
       overflow: hidden;
     }
@@ -354,18 +526,18 @@
       border-radius: 999px;
       transition: width 0.5s ease;
     }
-    .tier1 .progress-fill { background: linear-gradient(90deg, #f97316, #fde047); }
+    .tier1 .progress-fill { background: linear-gradient(90deg, #b45309, #fde047); }
     .tier2 .progress-fill { background: linear-gradient(90deg, #d97706, #fef08a); }
-    .combo .progress-fill { background: linear-gradient(90deg, #f43f5e, #fbbf24, #fef08a); }
+    .combo .progress-fill { background: linear-gradient(90deg, #d97706, #fbbf24, #fef08a); }
 
     .draw-btn {
       position: relative;
       overflow: hidden;
       width: 100%;
       padding: 17px 20px;
-      border: 2px solid rgba(254, 240, 138, 0.65);
+      border: 1.5px solid rgba(254, 240, 138, 0.6);
       border-radius: 16px;
-      font-size: 1.18rem;
+      font-size: 1.16rem;
       font-weight: 900;
       letter-spacing: 1px;
       color: #fff;
@@ -375,7 +547,7 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
     .draw-btn::after {
       content: "";
@@ -384,7 +556,7 @@
       left: -120%;
       width: 70%;
       height: 100%;
-      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.38), transparent);
       transform: skewX(-22deg);
       animation: btnShimmer 3.2s infinite;
     }
@@ -407,24 +579,24 @@
     .draw-btn:disabled::after { display: none; }
 
     .tier1 .draw-btn {
-      background: linear-gradient(135deg, #dc2626, #ea580c);
-      color: #fffbeb;
+      background: var(--btn-t1-bg);
+      color: var(--btn-t1-color);
     }
     .tier2 .draw-btn {
-      background: linear-gradient(135deg, #f59e0b, #fde047, #d97706);
-      color: #450a0a;
+      background: var(--btn-t2-bg);
+      color: var(--btn-t2-color);
       border-color: #fffbeb;
     }
     .combo .draw-btn {
-      background: linear-gradient(135deg, #e11d48, #f59e0b);
-      color: #fffbeb;
+      background: var(--btn-combo-bg);
+      color: var(--btn-combo-color);
       border-color: #fef08a;
     }
 
     /* 最近得獎跑馬燈／清單 */
     .recent-bar {
-      background: rgba(69, 10, 10, 0.65);
-      border: 1px solid rgba(253, 224, 71, 0.32);
+      background: var(--recent-bg);
+      border: 1px solid var(--card-border-t1);
       border-radius: 18px;
       padding: 16px 20px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -456,22 +628,22 @@
       gap: 8px;
       padding: 8px 14px;
       border-radius: 12px;
-      background: rgba(127, 29, 29, 0.55);
-      border: 1px solid rgba(253, 224, 71, 0.28);
+      background: var(--tag-bg);
+      border: 1px solid rgba(253, 224, 71, 0.26);
       font-size: 0.86rem;
       color: #fffbeb;
     }
     .recent-chip.grand {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.45), rgba(220, 38, 38, 0.45));
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.45), rgba(180, 83, 9, 0.55));
       border-color: #fde047;
       color: #fef08a;
       font-weight: 800;
       box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
     }
     .recent-chip.special {
-      background: rgba(190, 18, 60, 0.48);
-      border-color: rgba(253, 186, 116, 0.6);
-      color: #ffedd5;
+      background: rgba(180, 83, 9, 0.32);
+      border-color: rgba(253, 224, 71, 0.45);
+      color: #fef3c7;
     }
     .recent-chip .seq {
       font-weight: 800;
@@ -695,13 +867,13 @@
     .next-btn:hover { filter: brightness(1.08); transform: scale(1.02); }
     .next-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* 管理後台 Modal（深酒紅金邊統一質感） */
+    /* 管理後台 Modal（跟隨目前高貴主題風格） */
     .admin-modal {
       width: 100%;
       max-width: 820px;
       max-height: 88vh;
-      background: linear-gradient(165deg, #3b070e, #220408);
-      border: 2px solid rgba(253, 224, 71, 0.45);
+      background: var(--admin-bg);
+      border: 2px solid rgba(253, 224, 71, 0.42);
       border-radius: 24px;
       display: flex;
       flex-direction: column;
@@ -965,6 +1137,13 @@
         <span>⌚ 手環剩餘</span>
         <strong id="hdr-t2-left">3 / 3</strong>
       </div>
+      <select class="theme-select" id="header-theme-select" onchange="applyTheme(this.value, true)" title="切換主畫面風格配色">
+        <option value="royal-gold">🎨 尊榮黑金</option>
+        <option value="velvet-burgundy">🍷 皇室酒紅金</option>
+        <option value="midnight-sapphire">🌌 午夜藍寶石</option>
+        <option value="emerald-palace">💚 翡翠祖母綠</option>
+        <option value="festive-crimson">🏮 喜氣紅金</option>
+      </select>
       <button class="icon-btn active" id="btn-sound" onclick="toggleSound()">🔊 音效開</button>
       <button class="icon-btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
       <button class="icon-btn" onclick="openAdmin()">⚙️ 管理後台</button>
@@ -1168,6 +1347,57 @@
 
         <!-- 分頁 2：設定 -->
         <div class="tab-panel" id="tab-settings">
+          <div class="form-group">
+            <label>🎨 主畫面風格配色（內建 5 種高貴主題，點擊即時預覽）</label>
+            <div class="theme-picker-grid" id="admin-theme-picker">
+              <button type="button" class="theme-card-opt" data-theme-opt="royal-gold" onclick="applyTheme('royal-gold', true)">
+                <div class="theme-swatches">
+                  <span class="theme-swatch" style="background:#0c0a09"></span>
+                  <span class="theme-swatch" style="background:#d97706"></span>
+                  <span class="theme-swatch" style="background:#fde047"></span>
+                </div>
+                <div class="t-name">尊榮黑金</div>
+                <div class="t-desc">曜石黑 × 香檳流金</div>
+              </button>
+              <button type="button" class="theme-card-opt" data-theme-opt="velvet-burgundy" onclick="applyTheme('velvet-burgundy', true)">
+                <div class="theme-swatches">
+                  <span class="theme-swatch" style="background:#2b0810"></span>
+                  <span class="theme-swatch" style="background:#9f1239"></span>
+                  <span class="theme-swatch" style="background:#fbbf24"></span>
+                </div>
+                <div class="t-name">皇室酒紅金</div>
+                <div class="t-desc">絲絨暗紅 × 玫瑰金</div>
+              </button>
+              <button type="button" class="theme-card-opt" data-theme-opt="midnight-sapphire" onclick="applyTheme('midnight-sapphire', true)">
+                <div class="theme-swatches">
+                  <span class="theme-swatch" style="background:#0b132b"></span>
+                  <span class="theme-swatch" style="background:#1d4ed8"></span>
+                  <span class="theme-swatch" style="background:#fde047"></span>
+                </div>
+                <div class="t-name">午夜藍寶石</div>
+                <div class="t-desc">皇家靛藍 × 星光金</div>
+              </button>
+              <button type="button" class="theme-card-opt" data-theme-opt="emerald-palace" onclick="applyTheme('emerald-palace', true)">
+                <div class="theme-swatches">
+                  <span class="theme-swatch" style="background:#022c22"></span>
+                  <span class="theme-swatch" style="background:#059669"></span>
+                  <span class="theme-swatch" style="background:#fbbf24"></span>
+                </div>
+                <div class="t-name">翡翠祖母綠</div>
+                <div class="t-desc">宮廷深綠 × 復古金</div>
+              </button>
+              <button type="button" class="theme-card-opt" data-theme-opt="festive-crimson" onclick="applyTheme('festive-crimson', true)">
+                <div class="theme-swatches">
+                  <span class="theme-swatch" style="background:#5c0913"></span>
+                  <span class="theme-swatch" style="background:#dc2626"></span>
+                  <span class="theme-swatch" style="background:#fde047"></span>
+                </div>
+                <div class="t-name">喜氣紅金</div>
+                <div class="t-desc">傳統慶典 × 耀眼金</div>
+              </button>
+            </div>
+          </div>
+
           <div class="form-group">
             <label>系統標題</label>
             <input type="text" id="cfg-title" value="闖關達標自助抽獎系統" />
@@ -2567,7 +2797,44 @@
       toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
+    // ================= 5 種風格主題切換 =================
+    const THEME_STORAGE_KEY = 'mission_lottery_theme_v1';
+    const VALID_THEMES = ['royal-gold', 'velvet-burgundy', 'midnight-sapphire', 'emerald-palace', 'festive-crimson'];
+
+    function loadSavedTheme() {
+      try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved && VALID_THEMES.includes(saved)) return saved;
+      } catch (e) {}
+      return 'royal-gold';
+    }
+
+    function applyTheme(themeId, notify = false) {
+      const theme = VALID_THEMES.includes(themeId) ? themeId : 'royal-gold';
+      document.body.setAttribute('data-theme', theme);
+      try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch (e) {}
+
+      const sel = document.getElementById('header-theme-select');
+      if (sel && sel.value !== theme) sel.value = theme;
+
+      document.querySelectorAll('.theme-card-opt').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-theme-opt') === theme);
+      });
+
+      if (notify) {
+        const names = {
+          'royal-gold': '尊榮黑金',
+          'velvet-burgundy': '皇室酒紅金',
+          'midnight-sapphire': '午夜藍寶石',
+          'emerald-palace': '翡翠祖母綠',
+          'festive-crimson': '喜氣紅金'
+        };
+        showToast(`🎨 已切換風格：${names[theme]}`);
+      }
+    }
+
     // 初始化畫面，若已設定雲端則自動同步並開始定期輪詢
+    applyTheme(loadSavedTheme(), false);
     renderUI();
     updateCloudStatusUI();
     (async () => {
