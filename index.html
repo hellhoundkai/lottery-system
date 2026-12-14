@@ -837,6 +837,7 @@
         <span>⌚ 手環剩餘</span>
         <strong id="hdr-t2-left">3 / 3</strong>
       </div>
+      <button class="icon-btn" id="btn-autosave" onclick="bindAutoSaveFile()" title="選擇電腦上的檔案，每次抽獎自動即時寫入，關掉網頁也不會遺失">💾 綁定本機存檔</button>
       <button class="icon-btn active" id="btn-sound" onclick="toggleSound()">🔊 音效開</button>
       <button class="icon-btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
       <button class="icon-btn" onclick="openAdmin()">⚙️ 管理後台</button>
@@ -1009,6 +1010,9 @@
           <div class="btn-row" style="margin-top: 0;">
             <button class="btn btn-warning" onclick="undoLastDraw()">↩️ 撤銷最新一筆（放回獎池）</button>
             <button class="btn btn-primary" onclick="exportCSV()">📥 匯出 CSV 紀錄</button>
+            <button class="btn btn-secondary" onclick="exportBackupJSON()">💾 下載 JSON 備份檔</button>
+            <button class="btn btn-secondary" onclick="document.getElementById('import-json-input').click()">📂 匯入 JSON 還原進度</button>
+            <input type="file" id="import-json-input" accept=".json,application/json" style="display:none" onchange="importBackupJSON(event)" />
           </div>
           <div class="log-table-wrap">
             <table>
@@ -1165,6 +1169,132 @@
 
     let state = loadState();
     let isDrawing = false;
+    let autoSaveFileHandle = null;
+
+    // ================= IndexedDB 雙重備援持久化 =================
+    const IDB_NAME = 'MissionLotteryDB';
+    const IDB_STORE = 'stateStore';
+
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSaveState(data) {
+      try {
+        const db = await openIDB();
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(data, STORAGE_KEY);
+      } catch (e) {
+        // 忽略無痕模式或受限環境錯誤
+      }
+    }
+
+    async function idbLoadState() {
+      try {
+        const db = await openIDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function writeToAutoSaveFile() {
+      if (!autoSaveFileHandle) return;
+      try {
+        const writable = await autoSaveFileHandle.createWritable();
+        await writable.write(JSON.stringify(state, null, 2));
+        await writable.close();
+      } catch (e) {
+        console.error('寫入本機存檔失敗:', e);
+        showToast('⚠️ 寫入本機存檔失敗，請重新綁定檔案');
+      }
+    }
+
+    async function bindAutoSaveFile() {
+      if (window.showSaveFilePicker) {
+        try {
+          autoSaveFileHandle = await window.showSaveFilePicker({
+            suggestedName: `抽獎進度存檔_${new Date().toISOString().slice(0, 10)}.json`,
+            types: [{
+              description: 'JSON 抽獎存檔',
+              accept: { 'application/json': ['.json'] }
+            }]
+          });
+          await writeToAutoSaveFile();
+          const btn = document.getElementById('btn-autosave');
+          if (btn) {
+            btn.classList.add('active');
+            btn.textContent = '💾 自動存檔中';
+          }
+          showToast('✅ 已綁定本機檔案！每次抽獎都會自動即時存檔');
+        } catch (e) {
+          if (e.name !== 'AbortError') {
+            showToast('無法綁定檔案，改用「下載 JSON 備份檔」');
+            exportBackupJSON();
+          }
+        }
+      } else {
+        exportBackupJSON();
+        showToast('此瀏覽器不支援自動寫檔，已為您下載 JSON 備份檔');
+      }
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `抽獎進度備份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('💾 完整進度備份檔 (.json) 已下載！');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !parsed.config || !Array.isArray(parsed.tier1Pool) || !Array.isArray(parsed.logs)) {
+            showToast('❌ 檔案格式不正確，請選擇本系統匯出的 JSON 備份檔');
+            return;
+          }
+          if (!confirm(`確定要載入此備份檔嗎？（內含 ${parsed.logs.length} 筆抽獎紀錄，將覆蓋目前畫面進度）`)) {
+            return;
+          }
+          state = parsed;
+          saveState();
+          renderUI();
+          renderAdminLogs();
+          renderInventory();
+          populateAdminFields();
+          showToast(`✅ 已成功還原 ${parsed.logs.length} 筆抽獎紀錄與獎池進度！`);
+        } catch (err) {
+          showToast('❌ 讀取 JSON 檔案失敗，請確認檔案未損毀');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
 
     function loadState() {
       try {
@@ -1185,8 +1315,10 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        console.error('儲存狀態失敗:', e);
+        console.error('儲存 localStorage 失敗:', e);
       }
+      idbSaveState(state);
+      writeToAutoSaveFile();
     }
 
     // ================= 音效系統 (Web Audio API，免外部檔案) =================
@@ -1915,8 +2047,18 @@
       toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
-    // 初始化畫面
+    // 初始化畫面，並嘗試從 IndexedDB 雙重備援恢復（避免 localStorage 被清空）
     renderUI();
+    (async () => {
+      if (state.logs.length === 0) {
+        const idbData = await idbLoadState();
+        if (idbData && idbData.config && Array.isArray(idbData.tier1Pool) && idbData.logs && idbData.logs.length > 0) {
+          state = idbData;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          renderUI();
+        }
+      }
+    })();
   </script>
 </body>
 </html>
