@@ -824,7 +824,7 @@
       <div class="brand-icon">🎁</div>
       <div>
         <h1 id="site-title">闖關達標自助抽獎系統</h1>
-        <div class="brand-sub">不記名現場抽獎・即時防超發・自動存檔</div>
+        <div class="brand-sub">多台平板即時共用獎池・防超發・雲端永久存檔</div>
       </div>
     </div>
 
@@ -837,8 +837,6 @@
         <span>⌚ 手環剩餘</span>
         <strong id="hdr-t2-left">3 / 3</strong>
       </div>
-      <button class="icon-btn" id="btn-cloud-status" onclick="openCloudSettings()" title="設定多台裝置即時雲端同步">💻 單機模式</button>
-      <button class="icon-btn" id="btn-autosave" onclick="bindAutoSaveFile()" title="選擇電腦上的檔案，每次抽獎自動即時寫入，關掉網頁也不會遺失">💾 綁定本機存檔</button>
       <button class="icon-btn active" id="btn-sound" onclick="toggleSound()">🔊 音效開</button>
       <button class="icon-btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
       <button class="icon-btn" onclick="openAdmin()">⚙️ 管理後台</button>
@@ -989,7 +987,6 @@
         <button class="tab-btn active" onclick="switchTab('logs', this)">📋 抽獎紀錄與撤銷</button>
         <button class="tab-btn" onclick="switchTab('settings', this)">🎛️ 獎品與參數設定</button>
         <button class="tab-btn" onclick="switchTab('inventory', this)">📦 剩餘庫存與重置</button>
-        <button class="tab-btn" id="tab-btn-cloud" onclick="switchTab('cloud', this)">☁️ 多台雲端同步</button>
       </div>
 
       <div class="admin-body">
@@ -1109,40 +1106,6 @@
             <button class="btn btn-danger" onclick="resetAllProgress()">🗑️ 一鍵清空紀錄並重置獎池</button>
           </div>
         </div>
-
-        <!-- 分頁 4：多台雲端同步 -->
-        <div class="tab-panel" id="tab-cloud">
-          <div style="padding: 14px 16px; border-radius: 14px; background: rgba(34,211,238,0.08); border: 1px solid rgba(34,211,238,0.3); margin-bottom: 16px;">
-            <h4 style="color: var(--accent-cyan); margin-bottom: 6px;">☁️ Google 試算表多台即時同步（防超發）</h4>
-            <p style="font-size: 0.86rem; color: #cbd5e1; line-height: 1.6;">
-              啟用後，所有電腦／平板將共用同一份 Google 試算表獎池，並透過伺服器端鎖定保證絕不超發，且每一筆抽獎紀錄永久保存於 Google 試算表中，關閉網頁也不會遺失。
-            </p>
-            <div id="cloud-status-detail" style="margin-top: 8px; font-size: 0.85rem; color: var(--accent-gold); font-weight: 700;">
-              目前狀態：單機模式（未連線雲端）
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Google Apps Script 網頁應用程式網址（結尾為 /exec）</label>
-            <input type="text" id="cfg-cloud-url" placeholder="https://script.google.com/macros/s/xxxxxx/exec" />
-            <small>將專案內 gas/Code.gs 貼入 Google 試算表的 Apps Script 並部署為「網頁應用程式（所有人可存取）」後貼上網址。</small>
-          </div>
-
-          <div class="form-group">
-            <label>這台裝置的名稱（會記錄在 Google 試算表中，方便辨識哪台抽的）</label>
-            <input type="text" id="cfg-device-name" placeholder="例如：平板 1、A 區電腦" />
-          </div>
-
-          <div class="btn-row">
-            <button class="btn btn-primary" onclick="connectCloud()">🔗 連線並啟用多台同步</button>
-            <button class="btn btn-secondary" onclick="syncCloudState(true)">🔄 立即手動同步一次</button>
-            <button class="btn btn-warning" onclick="copyShareUrl()">📋 複製多台共用網址</button>
-            <button class="btn btn-danger" onclick="disconnectCloud()">🔌 斷開連線（切回單機）</button>
-          </div>
-          <small style="display:block; margin-top: 10px; color: var(--text-muted); line-height: 1.5;">
-            💡 小技巧：只要在第一台電腦設定好網址，點「📋 複製多台共用網址」傳給其他平板或電腦打開，就會自動連線到同一個雲端獎池，免重複貼上設定！
-          </small>
-        </div>
       </div>
     </div>
   </div>
@@ -1221,31 +1184,26 @@
     }
 
     function loadCloudConfig() {
-      let cfg = { apiUrl: DEFAULT_CLOUD_API_URL, deviceName: generateDefaultDeviceName() };
+      let deviceName = generateDefaultDeviceName();
       try {
         const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed) {
-            if (parsed.apiUrl && parsed.apiUrl.trim()) {
-              cfg.apiUrl = parsed.apiUrl.trim();
-            }
-            cfg.deviceName = (parsed.deviceName || '').trim() || cfg.deviceName;
+          if (parsed && parsed.deviceName && parsed.deviceName.trim()) {
+            deviceName = parsed.deviceName.trim();
           }
         }
       } catch (e) {}
 
-      // 支援透過網址參數 ?api=...&device=... 一鍵連線
+      // 允許網址參數 ?device=平板1 指定裝置名稱，資料庫網址一律固定共用同一個雲端試算表
       try {
         const params = new URLSearchParams(window.location.search);
-        const paramApi = (params.get('api') || '').trim();
         const paramDevice = (params.get('device') || '').trim();
-        if (paramApi && paramApi.startsWith('https://')) {
-          cfg.apiUrl = paramApi;
-          if (paramDevice) cfg.deviceName = paramDevice;
-          localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg));
-        }
+        if (paramDevice) deviceName = paramDevice;
       } catch (e) {}
+
+      const cfg = { apiUrl: DEFAULT_CLOUD_API_URL, deviceName };
+      try { localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) {}
       return cfg;
     }
 
