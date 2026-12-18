@@ -1137,6 +1137,10 @@
         <span>⌚ 手環剩餘</span>
         <strong id="hdr-t2-left">3 / 3</strong>
       </div>
+      <div class="stat-pill gold" id="hdr-t2-rate-pill" title="目前下一抽中智慧手環機率">
+        <span>🎯 大獎機率</span>
+        <strong id="hdr-t2-rate">3.0%</strong>
+      </div>
       <select class="theme-select" id="header-theme-select" onchange="applyTheme(this.value, true)" title="切換主畫面風格配色">
         <option value="royal-gold">🎨 尊榮黑金</option>
         <option value="velvet-burgundy">🍷 皇室酒紅金</option>
@@ -1199,9 +1203,10 @@
           <p class="pool-desc">同時具備條件一與條件二資格！點一次即可同時抽出「過 7 關獎品」與「智慧手環大獎」。</p>
         </div>
 
-        <div class="prize-tags">
+        <div class="prize-tags" id="combo-tags">
           <span class="prize-tag">🎁 條件一獎池 × 1</span>
           <span class="prize-tag">⌚ 智慧手環獎池 × 1</span>
+          <span class="prize-tag" id="combo-rate-tag" style="border-color: rgba(251,191,36,0.55); color: #fde047;">🎯 手環中獎率 3.0%</span>
         </div>
 
         <div class="progress-wrap">
@@ -1233,6 +1238,11 @@
         <div class="prize-tags" id="t2-tags">
           <span class="prize-tag">⌚ 智慧手環 × 3 份</span>
           <span class="prize-tag" id="t2-ticket-tag">🎟️ 總籤數 100 支</span>
+        </div>
+
+        <div id="t2-odds-banner" style="margin-top: 2px; padding: 10px 14px; border-radius: 12px; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.45); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+          <span style="font-size: 0.9rem; font-weight: 700; color: #fde68a;">🎯 下一抽大獎中獎機率</span>
+          <strong id="t2-odds-value" style="font-size: 1.35rem; font-weight: 900; color: #fef08a; letter-spacing: 0.5px;">3.0%</strong>
         </div>
 
         <div class="progress-wrap">
@@ -1462,6 +1472,22 @@
           <div style="margin-top: 20px; padding: 14px; border-radius: 12px; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.28);">
             <h4 style="color: var(--accent-gold); margin-bottom: 6px;">⌚ 條件二籤筒狀態（過 15 關）</h4>
             <p id="inv-t2-summary" style="font-size: 0.9rem; color: #e2e8f0;"></p>
+
+            <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(251,191,36,0.35);">
+              <h4 style="color: #fde047; font-size: 0.95rem; margin-bottom: 6px;">🎯 活動尾聲保底調整：確保每一隻手環都能抽出（絕不更動已抽紀錄）</h4>
+              <p style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.5;">
+                本系統採「不放回籤筒」，只要將剩餘總籤數調整為「預計接下來還有幾位過 15 關同學要抽」，就能立即提高大獎機率，並保證所有剩餘手環在這些同學內 <strong>100% 全部抽出</strong>（僅減少剩餘的銘謝惠顧張數，不影響任何已抽紀錄）。
+              </p>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <label for="adj-t2-remaining" style="font-size:0.85rem; color:#fde68a; font-weight:700;">預計剩餘抽獎人數：</label>
+                <input type="number" id="adj-t2-remaining" min="1" max="2000" style="width:96px; padding:6px 10px; border-radius:8px; border:1px solid rgba(251,191,36,0.45); background:rgba(15,23,42,0.75); color:#fff; font-weight:700;" oninput="previewTier2Adjust()" />
+                <span id="adj-t2-preview" style="font-size:0.85rem; color:#fde047; font-weight:700;"></span>
+              </div>
+              <div class="btn-row" style="margin-top: 10px;">
+                <button type="button" class="btn btn-primary" onclick="applyTier2Remaining(false)">✅ 套用剩餘籤數（保留已抽紀錄）</button>
+                <button type="button" class="btn btn-warning" onclick="applyTier2Remaining(true)">🔥 立即 100% 必中（移除所有剩餘銘謝惠顧）</button>
+              </div>
+            </div>
           </div>
 
           <div class="danger-zone">
@@ -2399,19 +2425,42 @@
       btnT1.disabled = t1Left <= 0;
       btnT1.textContent = t1Left > 0 ? '🎲 抽條件一獎項' : '已全數抽完';
 
-      // 條件二統計
+      // 條件二統計與大獎中獎機率
       const t2Left = getTier2RemainingTickets();
       const t2Total = getTier2TotalTickets();
       const t2Drawn = state.logs.filter(l => l.tier2).length;
       const t2Pct = t2Total > 0 ? (t2Left / t2Total) * 100 : 0;
+      const watchRateNum = t2Left > 0 ? (state.tier2WatchLeft / t2Left) * 100 : 0;
+      const watchRateText = state.tier2WatchLeft <= 0
+        ? '0%（已全數抽出）'
+        : (watchRateNum >= 99.95 ? '100% 🔥 必中！' : `${watchRateNum.toFixed(1)}%`);
 
       const hdrT2Pill = document.getElementById('hdr-t2-pill');
       hdrT2Pill.style.display = cfg.showWatchLeft ? 'flex' : 'none';
       document.getElementById('hdr-t2-left').textContent = `${state.tier2WatchLeft} / ${cfg.watchCount}`;
 
+      const hdrT2RateEl = document.getElementById('hdr-t2-rate');
+      if (hdrT2RateEl) {
+        hdrT2RateEl.textContent = state.tier2WatchLeft <= 0
+          ? '已抽完'
+          : (watchRateNum >= 99.95 ? '100% 必中' : `${watchRateNum.toFixed(1)}%`);
+      }
+
+      const comboRateTag = document.getElementById('combo-rate-tag');
+      if (comboRateTag) {
+        comboRateTag.textContent = state.tier2WatchLeft <= 0
+          ? '⌚ 手環已全數抽出'
+          : `🎯 手環中獎率 ${watchRateText}`;
+      }
+
+      const t2OddsVal = document.getElementById('t2-odds-value');
+      if (t2OddsVal) {
+        t2OddsVal.textContent = watchRateText;
+      }
+
       document.getElementById('t2-tags').innerHTML = `
         <span class="prize-tag">⌚ ${escapeHtml(cfg.watchName)} × ${cfg.watchCount} 份</span>
-        <span class="prize-tag">🎟️ 總籤數 ${t2Total} 支</span>
+        <span class="prize-tag">🎟️ 剩餘 ${t2Left} 支籤（含 ${state.tier2WatchLeft} 份手環）</span>
       `;
 
       document.getElementById('t2-progress-label').textContent = cfg.showWatchLeft
@@ -2710,6 +2759,99 @@
         `剩餘智慧手環：<strong>${state.tier2WatchLeft}</strong> / ${state.config.watchCount} 份<br>` +
         `剩餘銘謝惠顧：<strong>${state.tier2MissLeft}</strong> 支（總剩餘籤數 ${t2Left} 支）<br>` +
         `目前下一抽中手環機率：<strong>${rate}%</strong>`;
+
+      const adjInput = document.getElementById('adj-t2-remaining');
+      if (adjInput) {
+        const minVal = Math.max(state.tier2WatchLeft, 0);
+        adjInput.min = String(minVal);
+        if (!adjInput.value || document.activeElement !== adjInput) {
+          adjInput.value = String(t2Left);
+        }
+        previewTier2Adjust();
+      }
+    }
+
+    function previewTier2Adjust() {
+      const adjInput = document.getElementById('adj-t2-remaining');
+      const previewEl = document.getElementById('adj-t2-preview');
+      if (!adjInput || !previewEl) return;
+      const watchLeft = state.tier2WatchLeft;
+      if (watchLeft <= 0) {
+        previewEl.textContent = '（手環已全數抽出）';
+        return;
+      }
+      const targetTotalLeft = Math.max(watchLeft, parseInt(adjInput.value, 10) || watchLeft);
+      const newMissLeft = targetTotalLeft - watchLeft;
+      const newRate = ((watchLeft / targetTotalLeft) * 100).toFixed(1);
+      previewEl.textContent = `→ 調整後：${watchLeft} 手環 + ${newMissLeft} 銘謝惠顧（中獎率 ${newRate}%）`;
+    }
+
+    async function applyTier2Remaining(makeGuaranteed = false) {
+      const watchLeft = state.tier2WatchLeft;
+      if (watchLeft <= 0) {
+        showToast('智慧手環已全數抽出，無須調整！');
+        return;
+      }
+
+      const adjInput = document.getElementById('adj-t2-remaining');
+      const targetRemaining = makeGuaranteed
+        ? watchLeft
+        : Math.max(watchLeft, parseInt(adjInput && adjInput.value, 10) || watchLeft);
+      const newMissLeft = targetRemaining - watchLeft;
+      const newRate = ((watchLeft / targetRemaining) * 100).toFixed(1);
+
+      const confirmMsg = makeGuaranteed
+        ? `確定要移除所有剩餘「銘謝惠顧」，讓接下來 ${watchLeft} 位抽條件二的同學「100% 必中智慧手環」嗎？\n\n✅ 不會更動任何已抽出的資料庫紀錄！`
+        : `確定將條件二剩餘籤數調整為 ${targetRemaining} 支（${watchLeft} 份手環 + ${newMissLeft} 支銘謝惠顧）嗎？\n調整後下一抽中獎率將變為 ${newRate}%，並保證這 ${targetRemaining} 人內手環全數抽出！\n\n✅ 不會更動任何已抽出的資料庫紀錄！`;
+
+      if (!confirm(confirmMsg)) return;
+
+      if (isCloudMode()) {
+        try {
+          showToast('⏳ 正在安全更新雲端剩餘籤數（保留所有已抽紀錄）...');
+          // 優先呼叫新版 GAS 原子操作（完全不碰抽獎紀錄工作表）
+          let res = await cloudRequest('adjustTier2Miss', { newMissLeft });
+          // 若線上 GAS 尚未重新部署新版，自動安全退回：先拉最新雲端 state，只改 tier2MissLeft 後寫回
+          if (!res || !res.ok) {
+            const latest = await cloudRequest('getState');
+            if (!latest || !latest.ok || !latest.state) {
+              showToast('❌ 無法讀取雲端最新狀態，已取消操作以保護資料');
+              return;
+            }
+            const nextState = latest.state;
+            const latestWatchLeft = nextState.tier2WatchLeft;
+            const safeMiss = makeGuaranteed ? 0 : Math.max(0, targetRemaining - latestWatchLeft);
+            const t2DrawnCount = (nextState.logs || []).filter(l => l.tier2).length;
+            nextState.tier2MissLeft = safeMiss;
+            nextState.config.tier2TotalTickets = t2DrawnCount + latestWatchLeft + safeMiss;
+            res = await cloudRequest('importState', { state: nextState });
+          }
+
+          if (!res || !res.ok) {
+            showToast('❌ 雲端更新失敗：' + ((res && res.error) || '未知錯誤'));
+            return;
+          }
+          const localSound = state.soundEnabled;
+          state = res.state;
+          state.soundEnabled = localSound;
+          saveStateLocalOnly();
+          renderUI();
+          renderAdminLogs();
+          renderInventory();
+          showToast(`✅ 已安全更新！目前剩餘 ${state.tier2WatchLeft} 隻手環／共 ${getTier2RemainingTickets()} 支籤（中獎率 ${((state.tier2WatchLeft / getTier2RemainingTickets()) * 100).toFixed(1)}%）`);
+        } catch (e) {
+          showToast('❌ 雲端連線異常，未更動任何資料');
+        }
+        return;
+      }
+
+      const t2DrawnCount = state.logs.filter(l => l.tier2).length;
+      state.tier2MissLeft = newMissLeft;
+      state.config.tier2TotalTickets = t2DrawnCount + watchLeft + newMissLeft;
+      saveState();
+      renderUI();
+      renderInventory();
+      showToast(`✅ 已更新剩餘籤數！大獎機率已提升至 ${newRate}%`);
     }
 
     async function resetAllProgress() {

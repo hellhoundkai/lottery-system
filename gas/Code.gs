@@ -329,6 +329,15 @@ function handleRequest(body) {
       return jsonResponse({ ok: true, state: state });
     }
 
+    if (action === 'adjustTier2Miss') {
+      const newMissLeft = Math.max(0, parseInt(body.newMissLeft, 10) || 0);
+      const t2DrawnCount = (state.logs || []).filter(function(l) { return !!l.tier2; }).length;
+      state.tier2MissLeft = newMissLeft;
+      state.config.tier2TotalTickets = t2DrawnCount + state.tier2WatchLeft + newMissLeft;
+      saveCloudState(sheets.stateSheet, state);
+      return jsonResponse({ ok: true, state: state });
+    }
+
     if (action === 'importState') {
       if (!body.state || !body.state.config || !Array.isArray(body.state.tier1Pool)) {
         return jsonResponse({ ok: false, error: '匯入資料格式錯誤' });
